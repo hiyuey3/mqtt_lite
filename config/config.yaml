@@ -1,0 +1,34 @@
+server:
+  host: "0.0.0.0"
+  port: 1883
+  ws_host: "0.0.0.0"
+  ws_port: 8080
+  tls:
+    enabled: false
+    cert_file: ""
+    key_file: ""
+    ca_file: ""
+    verify_peer: false
+  max_connections: 1000
+  max_message_size: 268435456
+  session_timeout: 3600
+  keep_alive: 60
+
+auth:
+  enabled: false
+  type: "file"
+  users_file: "config/users.json"
+  jwt_secret: ""
+
+acl:
+  enabled: false
+  policy_file: "config/policies.json"
+
+store:
+  type: "memory"
+  path: "./data"
+  host: ""
+  port: 0
+  database: ""
+  username: ""
+  password: ""

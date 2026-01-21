@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="MQTT Lite - Professional MQTT client with real-time message monitoring">
+    <title>MQTT Lite - Professional MQTT Client</title>
+    
+    <!-- Fonts: IBM Plex Sans + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['IBM Plex Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        primary: {
+                            DEFAULT: '#3B82F6',
+                            hover: '#2563EB',
+                            dark: '#1D4ED8',
+                        },
+                        slate: {
+                            900: '#0F172A',
+                            800: '#1E293B',
+                            700: '#334155',
+                            600: '#475569',
+                            500: '#64748B',
+                            400: '#94A3B8',
+                            300: '#CBD5E1',
+                            200: '#E2E8F0',
+                            100: '#F1F5F9',
+                            50: '#F8FAFC',
+                        },
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(10px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    },
+                },
+            },
+        }
+    </script>
+    
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            @apply bg-slate-900;
+        }
+        ::-webkit-scrollbar-thumb {
+            @apply bg-slate-700 rounded-full hover:bg-slate-600 transition-colors duration-200;
+        }
+        
+        /* Focus States */
+        *:focus-visible {
+            @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-slate-900;
+        }
+        
+        /* Toast Animation */
+        .toast-enter {
+            @apply animate-slide-up;
+        }
+        .toast-exit {
+            @apply transition-opacity duration-200 opacity-0;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen antialiased">
+    <!-- Header -->
+    <header class="fixed top-0 left-0 right-0 z-50 bg-slate-900/80 backdrop-blur-xl border-b border-slate-700/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-semibold text-white">MQTT Lite</h1>
+                        <p class="text-xs text-slate-400">Professional MQTT Client</p>
+                    </div>
+                </div>
+                
+                <!-- Connection Status -->
+                <div id="connectionStatus" class="flex items-center space-x-2 px-4 py-2 bg-slate-800 rounded-lg">
+                    <div id="statusDot" class="w-2 h-2 rounded-full bg-slate-500 animate-pulse"></div>
+                    <span id="statusText" class="text-sm text-slate-300 font-medium">未连接</span>
+                </div>
+                
+                <!-- Connection Buttons -->
+                <div class="flex items-center space-x-2">
+                    <button id="connectBtn" onclick="connect()" class="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg font-medium transition-colors duration-200 focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-primary">
+                        连接
+                    </button>
+                    <button id="disconnectBtn" onclick="disconnect()" disabled class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium transition-colors duration-200 focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-slate-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                        断开
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="pt-24 pb-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Left Column: Configuration & Publish -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Connection Configuration -->
+                <section class="bg-slate-800 rounded-xl p-6 border border-slate-700/50 shadow-xl">
+                    <h2 class="text-lg font-semibold text-white mb-4 flex items-center space-x-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span>连接配置</span>
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <label for="host" class="block text-sm font-medium text-slate-300">主机地址</label>
+                            <input type="text" id="host" value="localhost" placeholder="localhost" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="port" class="block text-sm font-medium text-slate-300">端口</label>
+                            <input type="number" id="port" value="8080" placeholder="8080" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="clientId" class="block text-sm font-medium text-slate-300">客户端ID</label>
+                            <input type="text" id="clientId" value="web_client" placeholder="web_client" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="path" class="block text-sm font-medium text-slate-300">WebSocket路径</label>
+                            <input type="text" id="path" value="/mqtt" placeholder="/mqtt" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="username" class="block text-sm font-medium text-slate-300">用户名</label>
+                            <input type="text" id="username" placeholder="username (可选)" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="password" class="block text-sm font-medium text-slate-300">密码</label>
+                            <input type="password" id="password" placeholder="password (可选)" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Publish Message -->
+                <section class="bg-slate-800 rounded-xl p-6 border border-slate-700/50 shadow-xl">
+                    <h2 class="text-lg font-semibold text-white mb-4 flex items-center space-x-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                        </svg>
+                        <span>发布消息</span>
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="space-y-2">
+                                <label for="publishTopic" class="block text-sm font-medium text-slate-300">主题</label>
+                                <input type="text" id="publishTopic" value="test/message" placeholder="test/message" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                            </div>
+                            <div class="space-y-2">
+                                <label for="publishQos" class="block text-sm font-medium text-slate-300">QoS</label>
+                                <select id="publishQos" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                                    <option value="0">QoS 0 - 最多一次</option>
+                                    <option value="1">QoS 1 - 至少一次</option>
+                                    <option value="2">QoS 2 - 只有一次</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2">
+                                <label for="publishRetain" class="block text-sm font-medium text-slate-300">保留消息</label>
+                                <div class="flex items-center h-10">
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="publishRetain" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                                        <span class="ml-3 text-sm text-slate-400">启用</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <label for="publishMessage" class="block text-sm font-medium text-slate-300">消息内容</label>
+                            <textarea id="publishMessage" rows="4" placeholder='{"key": "value"} 或纯文本...' class="w-full px-4 py-3 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 resize-y font-mono text-sm"></textarea>
+                        </div>
+                        
+                        <button onclick="publishMessage()" class="w-full px-6 py-3 bg-primary hover:bg-primary-hover text-white rounded-lg font-medium transition-colors duration-200 focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-primary flex items-center justify-center space-x-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                            </svg>
+                            <span>发布消息</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Subscribe Topics -->
+                <section class="bg-slate-800 rounded-xl p-6 border border-slate-700/50 shadow-xl">
+                    <h2 class="text-lg font-semibold text-white mb-4 flex items-center space-x-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span>订阅主题</span>
+                    </h2>
+                    
+                    <div class="flex space-x-2">
+                        <div class="flex-1 space-y-2">
+                            <label for="subscribeTopic" class="block text-sm font-medium text-slate-300">主题过滤器</label>
+                            <input type="text" id="subscribeTopic" value="test/#" placeholder="test/#" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                        </div>
+                        <div class="w-24 space-y-2">
+                            <label for="subscribeQos" class="block text-sm font-medium text-slate-300">QoS</label>
+                            <select id="subscribeQos" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="subscribe()" class="h-10 px-6 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium transition-colors duration-200 focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-slate-500">
+                                订阅
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Active Subscriptions -->
+                    <div id="subscriptions" class="mt-4 space-y-2"></div>
+                </section>
+            </div>
+
+            <!-- Right Column: Messages & Stats -->
+            <div class="space-y-6">
+                
+                <!-- Statistics -->
+                <section class="bg-slate-800 rounded-xl p-6 border border-slate-700/50 shadow-xl">
+                    <h2 class="text-lg font-semibold text-white mb-4 flex items-center space-x-2">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                        </svg>
+                        <span>统计</span>
+                    </h2>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-slate-900 rounded-lg p-4 border border-slate-700">
+                            <p class="text-sm text-slate-400 mb-1">发送消息</p>
+                            <p id="sentCount" class="text-2xl font-bold text-white">0</p>
+                        </div>
+                        <div class="bg-slate-900 rounded-lg p-4 border border-slate-700">
+                            <p class="text-sm text-slate-400 mb-1">接收消息</p>
+                            <p id="receivedCount" class="text-2xl font-bold text-white">0</p>
+                        </div>
+                        <div class="bg-slate-900 rounded-lg p-4 border border-slate-700">
+                            <p class="text-sm text-slate-400 mb-1">订阅主题</p>
+                            <p id="subscriptionCount" class="text-2xl font-bold text-white">0</p>
+                        </div>
+                        <div class="bg-slate-900 rounded-lg p-4 border border-slate-700">
+                            <p class="text-sm text-slate-400 mb-1">连接时长</p>
+                            <p id="connectionTime" class="text-2xl font-bold text-white">0s</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Message History -->
+                <section class="bg-slate-800 rounded-xl p-6 border border-slate-700/50 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold text-white flex items-center space-x-2">
+                            <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                            </svg>
+                            <span>消息记录</span>
+                        </h2>
+                        <button onclick="clearMessages()" class="px-3 py-1.5 text-sm text-slate-400 hover:text-white transition-colors duration-200">
+                            清空
+                        </button>
+                    </div>
+                    
+                    <div id="messages" class="h-96 overflow-y-auto space-y-3 pr-2">
+                        <div class="flex items-center justify-center h-full text-slate-500">
+                            <svg class="w-12 h-12 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                            </svg>
+                            <p>暂无消息</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+    <!-- MQTT.js Client -->
+    <script src="https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"></script>
+    
+    <script>
+        // State Management
+        let client = null;
+        let connected = false;
+        let messageCount = 0;
+        let sentCount = 0;
+        let receivedCount = 0;
+        let subscriptions = new Set();
+        let connectionStartTime = null;
+        let connectionTimer = null;
+
+        // DOM Elements
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const messagesContainer = document.getElementById('messages');
+        const subscriptionsContainer = document.getElementById('subscriptions');
+
+        // Toast Notification
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-600',
+                error: 'bg-red-600',
+                info: 'bg-blue-600',
+                warning: 'bg-yellow-600'
+            };
+            
+            toast.className = `${colors[type]} text-white px-4 py-3 rounded-lg shadow-xl flex items-center space-x-3 toast-enter`;
+            toast.innerHTML = `
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    ${type === 'success' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>' :
+                      type === 'error' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>' :
+                      '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'}
+                </svg>
+                <span class="text-sm font-medium">${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('toast-exit');
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        // Update Connection Status
+        function updateConnectionStatus(status) {
+            if (status === 'connected') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-green-500 animate-pulse';
+                statusText.textContent = '已连接';
+                connectBtn.disabled = true;
+                connectBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                disconnectBtn.disabled = false;
+                disconnectBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                statusDot.className = 'w-2 h-2 rounded-full bg-slate-500 animate-pulse';
+                statusText.textContent = '未连接';
+                connectBtn.disabled = false;
+                connectBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                disconnectBtn.disabled = true;
+                disconnectBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // Update Statistics
+        function updateStats() {
+            document.getElementById('sentCount').textContent = sentCount;
+            document.getElementById('receivedCount').textContent = receivedCount;
+            document.getElementById('subscriptionCount').textContent = subscriptions.size;
+            
+            if (connectionStartTime) {
+                const elapsed = Math.floor((Date.now() - connectionStartTime) / 1000);
+                if (elapsed < 60) {
+                    document.getElementById('connectionTime').textContent = `${elapsed}s`;
+                } else if (elapsed < 3600) {
+                    const minutes = Math.floor(elapsed / 60);
+                    const seconds = elapsed % 60;
+                    document.getElementById('connectionTime').textContent = `${minutes}m ${seconds}s`;
+                } else {
+                    const hours = Math.floor(elapsed / 3600);
+                    const minutes = Math.floor((elapsed % 3600) / 60);
+                    document.getElementById('connectionTime').textContent = `${hours}h ${minutes}m`;
+                }
+            }
+        }
+
+        // Connection Timer
+        function startConnectionTimer() {
+            connectionStartTime = Date.now();
+            connectionTimer = setInterval(updateStats, 1000);
+        }
+
+        function stopConnectionTimer() {
+            connectionStartTime = null;
+            if (connectionTimer) {
+                clearInterval(connectionTimer);
+                connectionTimer = null;
+            }
+        }
+
+        // Connect to MQTT Broker
+        function connect() {
+            const host = document.getElementById('host').value;
+            const port = document.getElementById('port').value;
+            const path = document.getElementById('path').value;
+            const clientId = document.getElementById('clientId').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const url = `ws://${host}:${port}${path}`;
+            
+            try {
+                client = mqtt.connect(url, {
+                    clientId: clientId,
+                    username: username || undefined,
+                    password: password || undefined,
+                    clean: true,
+                    connectTimeout: 10000,
+                    reconnectPeriod: 5000
+                });
+
+                client.on('connect', () => {
+                    connected = true;
+                    updateConnectionStatus('connected');
+                    startConnectionTimer();
+                    showToast('已连接到MQTT服务器', 'success');
+                });
+
+                client.on('error', (err) => {
+                    console.error('MQTT Error:', err);
+                    showToast('连接失败: ' + err.message, 'error');
+                    disconnect();
+                });
+
+                client.on('close', () => {
+                    if (connected) {
+                        showToast('连接已断开', 'warning');
+                    }
+                    disconnect();
+                });
+
+                client.on('message', (topic, message) => {
+                    addMessage(topic, message.toString());
+                    receivedCount++;
+                    updateStats();
+                });
+
+            } catch (error) {
+                console.error('Connect error:', error);
+                showToast('连接错误: ' + error.message, 'error');
+            }
+        }
+
+        // Disconnect from MQTT Broker
+        function disconnect() {
+            if (client) {
+                client.end();
+                client = null;
+            }
+            
+            connected = false;
+            stopConnectionTimer();
+            updateConnectionStatus('disconnected');
+        }
+
+        // Subscribe to Topic
+        function subscribe() {
+            if (!client || !connected) {
+                showToast('请先连接到服务器', 'warning');
+                return;
+            }
+
+            const topic = document.getElementById('subscribeTopic').value;
+            const qos = parseInt(document.getElementById('subscribeQos').value);
+
+            if (!topic) {
+                showToast('请输入主题', 'warning');
+                return;
+            }
+
+            client.subscribe(topic, { qos: qos }, (err) => {
+                if (err) {
+                    showToast('订阅失败: ' + err.message, 'error');
+                    return;
+                }
+
+                subscriptions.add(topic);
+                updateStats();
+                updateSubscriptionsList();
+                showToast('已订阅: ' + topic, 'success');
+            });
+        }
+
+        // Unsubscribe from Topic
+        function unsubscribe(topic) {
+            if (!client || !connected) {
+                return;
+            }
+
+            client.unsubscribe(topic, (err) => {
+                if (err) {
+                    showToast('取消订阅失败: ' + err.message, 'error');
+                    return;
+                }
+
+                subscriptions.delete(topic);
+                updateStats();
+                updateSubscriptionsList();
+                showToast('已取消订阅: ' + topic, 'info');
+            });
+        }
+
+        // Update Subscriptions List
+        function updateSubscriptionsList() {
+            if (subscriptions.size === 0) {
+                subscriptionsContainer.innerHTML = '<p class="text-slate-500 text-sm">暂无订阅</p>';
+                return;
+            }
+
+            subscriptionsContainer.innerHTML = '';
+            subscriptions.forEach(topic => {
+                const subItem = document.createElement('div');
+                subItem.className = 'flex items-center justify-between bg-slate-900 rounded-lg px-4 py-2.5 border border-slate-700 animate-fade-in';
+                subItem.innerHTML = `
+                    <span class="font-mono text-sm text-slate-200">${topic}</span>
+                    <button onclick="unsubscribe('${topic}')" class="text-slate-400 hover:text-red-400 transition-colors duration-200">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                `;
+                subscriptionsContainer.appendChild(subItem);
+            });
+        }
+
+        // Publish Message
+        function publishMessage() {
+            if (!client || !connected) {
+                showToast('请先连接到服务器', 'warning');
+                return;
+            }
+
+            const topic = document.getElementById('publishTopic').value;
+            const qos = parseInt(document.getElementById('publishQos').value);
+            const retain = document.getElementById('publishRetain').checked;
+            const message = document.getElementById('publishMessage').value;
+
+            if (!topic) {
+                showToast('请输入主题', 'warning');
+                return;
+            }
+
+            if (!message) {
+                showToast('请输入消息内容', 'warning');
+                return;
+            }
+
+            client.publish(topic, message, { qos: qos, retain: retain }, (err) => {
+                if (err) {
+                    showToast('发布失败: ' + err.message, 'error');
+                    return;
+                }
+
+                sentCount++;
+                updateStats();
+                showToast('消息已发布', 'success');
+            });
+        }
+
+        // Add Message to List
+        function addMessage(topic, payload) {
+            messageCount++;
+            
+            if (messageCount === 1) {
+                messagesContainer.innerHTML = '';
+            }
+
+            const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+            const messageEl = document.createElement('div');
+            messageEl.className = 'bg-slate-900 rounded-lg p-4 border border-slate-700 animate-fade-in';
+            
+            // Try to parse as JSON
+            let displayPayload = payload;
+            let isJson = false;
+            try {
+                const parsed = JSON.parse(payload);
+                displayPayload = JSON.stringify(parsed, null, 2);
+                isJson = true;
+            } catch (e) {
+                displayPayload = payload;
+            }
+
+            messageEl.innerHTML = `
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-mono text-sm text-primary font-medium">${topic}</span>
+                    <span class="text-xs text-slate-500">${time}</span>
+                </div>
+                <div class="font-mono text-sm ${isJson ? 'text-green-400' : 'text-slate-200'} whitespace-pre-wrap break-all">${escapeHtml(displayPayload)}</div>
+            `;
+            
+            messagesContainer.insertBefore(messageEl, messagesContainer.firstChild);
+            
+            // Limit to 100 messages
+            while (messagesContainer.children.length > 100) {
+                messagesContainer.removeChild(messagesContainer.lastChild);
+            }
+        }
+
+        // Clear Messages
+        function clearMessages() {
+            messageCount = 0;
+            messagesContainer.innerHTML = `
+                <div class="flex items-center justify-center h-full text-slate-500">
+                    <svg class="w-12 h-12 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                    </svg>
+                    <p>暂无消息</p>
+                </div>
+            `;
+        }
+
+        // Escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Initialize
+        updateSubscriptionsList();
+    </script>
+</body>
+</html>

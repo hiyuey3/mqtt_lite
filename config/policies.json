@@ -1,0 +1,44 @@
+[
+  {
+    "client_id": "admin",
+    "topic": "#",
+    "action": "write",
+    "access": true
+  },
+  {
+    "client_id": "admin",
+    "topic": "#",
+    "action": "read",
+    "access": true
+  },
+  {
+    "client_id": "user1",
+    "topic": "user1/#",
+    "action": "write",
+    "access": true
+  },
+  {
+    "client_id": "user1",
+    "topic": "user1/#",
+    "action": "read",
+    "access": true
+  },
+  {
+    "client_id": "user2",
+    "topic": "user2/#",
+    "action": "write",
+    "access": true
+  },
+  {
+    "client_id": "user2",
+    "topic": "user2/#",
+    "action": "read",
+    "access": true
+  },
+  {
+    "client_id": "user2",
+    "topic": "public/#",
+    "action": "read",
+    "access": true
+  }
+]

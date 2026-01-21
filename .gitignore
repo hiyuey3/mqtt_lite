@@ -1,0 +1,46 @@
+# Binaries
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Output
+*.out
+dist/
+
+# Go
+vendor/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data
+data/
+*.log
+
+# Config (keep examples)
+config/local.yaml
+config/production.yaml
+
+# TLS certificates
+*.pem
+*.crt
+*.key
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
